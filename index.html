@@ -22,16 +22,14 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .bar i{display:block;height:100%;background:var(--fg);transform-origin:0 50%}
 .goal{position:absolute;top:3px;height:18px;margin-left:-1.5px;border-left:3px dotted #999}
 #hud span{font-size:15px;white-space:nowrap}
-body.fin #bnT{font-size:20px}
 #msg{position:absolute;left:0;right:0;top:66px;text-align:center;padding:0 16px;pointer-events:none}
 body.ttl #msg{right:58%;top:24%}
 #big{font-size:clamp(38px,11vw,68px);line-height:1.1}
-#big:empty,#sub:empty,#tip:empty{display:none}
+#big:empty,#sub:empty{display:none}
 #big.num{font-size:clamp(50px,15.5vw,120px)}
 #big.pop{animation:pop .28s cubic-bezier(.2,2.2,.4,1)}
 @keyframes pop{from{transform:scale(1.9)}to{transform:scale(1)}}
 #sub{margin-top:6px;font-size:17px;white-space:pre-line}
-#tip{display:inline-block;margin-top:8px;padding:3px 12px;background:var(--fg);color:var(--bg);text-shadow:none;border-radius:6px;font-size:16px;line-height:1.4}
 #panel{position:fixed;inset:auto 0 0 0;height:var(--p);background:#000;display:grid;place-items:center;color:#aaa}
 body.inv #panel{border-top:3px solid #fff}
 #trk,#trk span{transition:opacity .3s,border-color .3s}
@@ -40,13 +38,14 @@ body:not(.ride) #trk span{opacity:0}
 #trk{position:relative;width:calc(var(--p)*.44);height:calc(var(--p)*.86);border:2px solid #666;border-radius:999px}
 #trk span{position:absolute;left:calc(100% + 16px);top:74.5%;font-size:16px;white-space:nowrap;transform:translateY(-50%)}
 #btn{position:absolute;left:50%;top:calc(var(--p)*.022);margin-left:calc(var(--p)*-.195);width:calc(var(--p)*.39);height:calc(var(--p)*.39);border:0;border-radius:50%;background:#929292;color:#000;font:inherit;font-size:clamp(14px,calc(var(--p)*.072),28px);line-height:1.2;white-space:pre-line;padding:0;touch-action:none}
+#btn.off{background:#2e2e2e}
 #btn:focus-visible{outline:3px solid #fff;outline-offset:4px}
-@media(max-height:480px){#hud{top:8px}#msg{top:36px}#big{font-size:28px}#big.num{font-size:40px}#sub{font-size:14px;line-height:1.3;margin-top:2px}#btn{font-size:11px}#tip{margin-top:3px;font-size:14px;padding:1px 10px}}
+@media(max-height:480px){#hud{top:8px}#msg{top:36px}#big{font-size:28px}#big.num{font-size:40px}#sub{font-size:14px;line-height:1.3;margin-top:2px}#btn{font-size:11px}}
 @media(prefers-reduced-motion:reduce){#big.pop{animation:none}}
 </style></head><body>
 <div id="scene"><canvas id="cv"></canvas>
-<div id="hud"><div><div class="bar"><i id="bn"></i></div><span id="bnT">煩悩 108</span></div><div><div class="bar"><i id="pw"></i></div><div class="goal" id="goal"></div><span>勢い</span></div></div>
-<div id="msg"><div id="big">除夜の鐘</div><div id="sub"></div><div id="tip"></div></div></div>
+<div id="hud"><div><div class="bar"><i id="bn"></i></div><span id="bnT">0</span></div><div><div class="bar"><i id="pw"></i></div><div class="goal" id="goal"></div><span>勢い</span></div></div>
+<div id="msg"><div id="big">除夜の鐘</div><div id="sub"></div></div></div>
 <div id="panel"><div id="trk"><span>引く</span><button id="btn" type="button">スタート</button></div></div>
 <script>
 const $=i=>document.getElementById(i),cv=$('cv'),c=cv.getContext('2d');
@@ -62,10 +61,10 @@ const GMAX=1.08; // 勢いのバーの右端
 const T={w:3.4,gap:.3,pull:.42,damp:.16,far:15,pw:4,total:108,line:.9};
 
 /* ===== 保存 ===== */
-let best=0,count=0,round=0,sum=0,n=0,saveOK=true;const KEY='joya-kane:v1'; // round=この回の最長 sum,n=この回の平均用
+let best=0,count=0,saveOK=true;const KEY='joya-kane:v1'; // best は記録だけ残し、画面には出さない
 try{localStorage.setItem(KEY+':t','1');localStorage.removeItem(KEY+':t')}catch(e){saveOK=false}
-try{const s=JSON.parse(localStorage.getItem(KEY))||{};best=+s.best||0;count=clamp(s.count|0,0,T.total-1);round=+s.round||0;sum=+s.sum||0;n=s.n|0}catch(e){}
-const store=()=>{const z=count>=T.total;try{localStorage.setItem(KEY,JSON.stringify(z?{best,count:0,round:0,sum:0,n:0}:{best,count,round,sum,n}))}catch(e){saveOK=false}};
+try{const s=JSON.parse(localStorage.getItem(KEY))||{};best=+s.best||0;count=clamp(s.count|0,0,T.total-1)}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify({best,count:count>=T.total?0:count}))}catch(e){saveOK=false}};
 const fmt=k=>k<1?Math.round(k*1000)+'m':k.toFixed(2)+'km';
 
 /* ===== 音（録音素材なし。鐘は倍音ごとに2本ずつ少しずらして、うなりを出す） ===== */
@@ -95,38 +94,29 @@ const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
  title 最初のタップ待ち（iPhoneは長押しでは音を出す許可が下りないため、先に1回タップしてもらう）→ ready 待ち → pull 引いている → swing 離して前へ → ring 音が広がる → end 記録 */
 let state='title',time=0,u=0,uShow=0,q=0,qv=0,holding=false,stop=0,shake=0,hit=null,R=0,cam=0,bellA=0,bellV=0,maxQ=0,taps=0,pulled=false,titled=true;
 const amp=()=>Math.hypot(q,qv/T.w);
-function say(b,s='',cls='',tip=''){const e=$('big');e.className='';e.textContent=b;$('sub').textContent=s;$('tip').textContent=tip;if(cls){void e.offsetWidth;e.className=cls}}
+function say(b,s='',cls=''){const e=$('big');e.className='';e.textContent=b;$('sub').textContent=s;if(cls){void e.offsetWidth;e.className=cls}}
 const btn=t=>{if($('btn').textContent!==t)$('btn').textContent=t};
 const night=b=>document.body.classList.toggle('inv',b);
-const left=()=>T.total-count;
-function hudN(){const k=left();document.body.classList.toggle('fin',k>0&&k<=10);$('bnT').textContent=(k===1?'残り1打！':'煩悩 '+k)+(saveOK?'':'（保存なし）');$('bn').style.transform=`scaleX(${k/T.total})`}
+function hudN(){$('bnT').textContent=count+(saveOK?'':'（保存なし）');$('bn').style.transform=`scaleX(${count/T.total})`}
 function gate(){back();state='title';holding=false;btn('スタート')}
 function start(){audio();if(state==='title'){state='ready';time=0;btn('長押し')}}
 function press(){if(state==='title'){start();return}audio();
  if(holding||stop)return;
- if(state==='swing'||(state==='ring'&&time<.9)||(state==='end'&&time<.35))return;
- if(count>=T.total){count=0;round=sum=n=0;store();hudN();back();state='ready';titled=true;say('除夜の鐘','煩悩がまた108たまった');btn('長押し');return}
- if(state!=='ready')back();
+ if(state==='end'&&count>=T.total&&time>.35){count=0;store();hudN();standby();return}
+ if(state!=='ready')return;
  state='pull';time=0;holding=true;u=0;maxQ=0;titled=false;say('');btn('');buzz(12)}
 function back(){night(false);cam=0;R=0;hit=null;shake=0;q=0;qv=0;}
+const SHOW=1.8; // 結果を見せる秒数
+function standby(){back();state='ready';time=0;say('');btn('長押し')}
 function release(){if(!holding)return;holding=false;if(state!=='pull')return;state='swing';time=0;u=0;maxQ=amp()}
 function strike(a,held){a/=T.line;const p=clamp(a/1.02,0,1.05),km=Math.max(.05,T.far*Math.pow(a,T.pw)*(held?.35:1));
- hit={a,p:held?p*.5:p,km,held,n:0,old:best};count++;n++;sum+=km;hit.last=count>=T.total;round=Math.max(round,km);hit.nw=km>best;if(hit.nw)best=km;store();hudN();
+ hit={a,p:held?p*.5:p,km};count++;hit.last=count>=T.total;best=Math.max(best,km);store();hudN();
  hit.D=clamp(1.7+km*.26,1.9,5.6)*(hit.last?1.25:1);holding=false;u=0;state='ring';time=0;R=0;stop=calm?.08:.1+.24*hit.p;night(true);btn('');say('');
  bell(hit.p,hit.last?1.4:1);buzz(p>.6?[0,70,40,240]:60);bellV=hit.p*(hit.last?3.6:2.6)}
-function miss(){state='ready';time=0;say('届かなかった','','pop','もっと後ろまで引いて離そう');btn('長押し')}
-function advice(){const a=hit.a;
- if(hit.held)return'鐘に当たる前に指を離そう';
- if(a*T.line<maxPull*.86)return'いちばん後ろまで振れた瞬間に離すと強い';
- if(a<.5)return'下までしっかり引こう';
- if(a<.86)return'小さく揺らして、戻りぎわに一気に引くともっと振れる';
- if(a<.97)return'点線に届けば、もっと遠くまで響く';
- return'文句なしの一打'}
-let maxPull=0;
+function miss(){standby()}
 function finish(){state='end';time=0;R=hit.km*KM;
- const rec=hit.nw?(hit.old?`自己ベスト更新！ 前回 ${fmt(hit.old)}`:'初記録！'):`自己ベスト ${fmt(best)}`;
- if(count>=T.total){say('108',`最後の一打 ${fmt(hit.km)}${hit.nw?'（自己ベスト更新！）':''}\n平均 ${fmt(sum/n)}　最長 ${fmt(round)}\n自己ベスト ${fmt(best)}`,'num pop');btn('最初\nから');return}
- say(fmt(hit.km),`${rec}\n${count}打目　勢い ${Math.round(hit.a*100)}%`,'num pop',advice());btn('長押し')}
+ if(count>=T.total){say('108',fmt(hit.km),'num pop');btn('最初\nから');return}
+ say(fmt(hit.km),'','num pop')}
 
 function step(dt){time+=dt;shake*=Math.exp(-dt*4);
  bellV+=(-bellA*30-bellV*.9)*dt;bellA+=bellV*dt;
@@ -135,14 +125,14 @@ function step(dt){time+=dt;shake*=Math.exp(-dt*4);
  const F=state==='pull'?T.pull*(.08+.92*u):0,v0=qv;
  qv+=(-T.w*T.w*(q-F)-T.damp*T.w*.5*qv)*dt;q+=qv*dt;
  if(v0>0&&qv<=0&&q>.25&&state==='pull'){buzz(8)}
- if(state==='pull'){if(qv>=0)maxPull=Math.max(q,time<.1?0:maxPull);maxPull=Math.max(maxPull,q)}
  if(q<=-T.gap){const v=-qv/T.w;q=-T.gap;
   if(state==='pull'&&v>.14)strike(Math.hypot(T.gap,v),true);
   else if(state==='swing'&&v>.04)strike(Math.hypot(T.gap,v),false);
   qv=Math.abs(qv)*.34}
  if(state==='swing'&&time>1.5)miss();
+ if(state==='end'&&count<T.total&&time>SHOW){standby();return}
  if(state==='ring'){const t=clamp((time-.12)/hit.D,0,1),e=1-Math.pow(1-t,2.6);R=hit.km*KM*e;
-  const s=fmt(hit.km*e);if(time>.75){$('big').className='num';$('big').textContent=s;$('sub').textContent=hit.old&&hit.km*e>hit.old?'自己ベスト更新中！':''}
+  const s=fmt(hit.km*e);if(time>.75){$('big').className='num';$('big').textContent=s}
   if(t>=1)finish()}}
 
 /* ===== 描画（単位：スマホ幅=390。鐘は x=100） ===== */
@@ -151,15 +141,16 @@ function size(){const r=$('scene').getBoundingClientRect();DP=Math.min(2,deviceP
 new ResizeObserver(size).observe($('scene'));size();
 function line(...p){c.beginPath();for(let i=0;i<p.length;i+=2)i?c.lineTo(p[i],p[i+1]):c.moveTo(p[0],p[1]);c.stroke()}
 function shape(f,fill=BG){c.beginPath();f();c.closePath();c.fillStyle=fill;c.fill();c.stroke()}
-const land=x=>{const k=x/KM;let y=0;if(k>2.6&&k<4.6)y-=Math.sin((k-2.6)/2*Math.PI)**2*95*(1+.15*Math.sin(x*.03));if(k>8.6&&k<9.4)y+=(k-8.6)/.8*16;if(k>=9.4)y=16;return y+Math.sin(x*.021)*2};
-const SEA=9.4;
+const SEA=14.4; // 海の始まり(km)
+const land=x=>{const k=x/KM;let y=0;if(k>2.6&&k<4.6)y-=Math.sin((k-2.6)/2*Math.PI)**2*95*(1+.15*Math.sin(x*.03));if(k>SEA-.8&&k<SEA)y+=(k-SEA+.8)/.8*16;if(k>=SEA)y=16;return y+Math.sin(x*.021)*2};
+
 /* 音が通ると揺れて、窓に明かりがつく */
 function thing(i){const x=330+i*58+hash(i,1)*16,k=(x-BX)/KM,y=land(x),h=hash(i,2),on=R>0&&x-BX<R,d=(R-(x-BX))/90,j=on&&d<4&&!calm?Math.sin(d*16)*Math.exp(-d)*.09:0;
  c.save();c.translate(x,y);c.rotate(j);c.lineWidth=2.4;c.strokeStyle=FG;
  const win=(a,b,w,q)=>{const lit=on&&q<.8;c.fillStyle=lit?FG:BG;c.fillRect(a,b,w,w);c.lineWidth=1.5;c.strokeRect(a,b,w,w)};
  if(k>SEA){if(h<.28){const b=Math.sin(performance.now()/500+i)*2;c.translate(0,b+3);shape(()=>{c.moveTo(-24,-9);c.lineTo(26,-9);c.lineTo(17,3);c.lineTo(-17,3)},FG);line(0,-9,0,-34);if(on){c.fillStyle=FG;c.beginPath();c.arc(0,-37,4,0,7);c.fill()}}
- }else if(k<.42||(k>2.5&&k<4.7)||k>8.7){const z=.8+h*.7;c.scale(z,z);line(0,0,0,-14);for(let n=0;n<3;n++)shape(()=>{c.moveTo(-17+n*4,-12-n*13);c.lineTo(0,-36-n*13);c.lineTo(17-n*4,-12-n*13)},h>.5?FG:BG)}
- else if(k>5.3){const w=34+h*12,t=50+hash(i,3)*88;shape(()=>c.rect(-w/2,-t,w,t));for(let a=0;a<3;a++)for(let b=0;b<Math.floor(t/17)-1;b++)win(-w/2+5+a*(w-16)/2,-t+8+b*17,6,hash(i*7+a,b))}
+ }else if(k<.42||(k>2.5&&k<4.7)||(k>8.6&&k<9.3)||k>SEA-.8){const z=.8+h*.7;c.scale(z,z);line(0,0,0,-14);for(let n=0;n<3;n++)shape(()=>{c.moveTo(-17+n*4,-12-n*13);c.lineTo(0,-36-n*13);c.lineTo(17-n*4,-12-n*13)},h>.5?FG:BG)}
+ else if(k>5.3&&k<8.7){const w=34+h*12,t=50+hash(i,3)*88;shape(()=>c.rect(-w/2,-t,w,t));for(let a=0;a<3;a++)for(let b=0;b<Math.floor(t/17)-1;b++)win(-w/2+5+a*(w-16)/2,-t+8+b*17,6,hash(i*7+a,b))}
  else if(h<.16){line(0,0,0,-74);line(-13,-68,13,-68);line(-10,-60,10,-60)}
  else{const w=40+h*8,t=24+hash(i,3)*10;shape(()=>c.rect(-w/2,-t,w,t));shape(()=>{c.moveTo(-w/2-7,-t);c.lineTo(-w/4,-t-17);c.lineTo(w/4,-t-17);c.lineTo(w/2+7,-t)},hash(i,4)>.5?FG:BG);win(-13,-t+7,9,hash(i,5));win(5,-t+7,9,hash(i,6))}
  c.restore()}
@@ -167,9 +158,9 @@ function town(L,Rt){c.strokeStyle=FG;c.lineWidth=2;
  for(let i=Math.max(0,Math.floor((L-420)/58));i<(Rt-270)/58;i++)thing(i);
  c.lineWidth=3;c.beginPath();for(let x=Math.max(205,L-10);x<=Rt+10;x+=8)c.lineTo(x,land(x)+((x-BX)/KM>SEA?Math.sin(x*.09+performance.now()/500)*2.4:0));c.stroke();
  for(let n=1;n<=60;n++){const x=BX+n*KM;if(x<L-50||x>Rt+50)continue;const y=land(x)+20;c.lineWidth=2;shape(()=>c.rect(x-23,y,46,22));c.fillStyle=FG;c.font='15px "Yusei Magic",sans-serif';c.textAlign='center';c.fillText(n+'km',x,y+16.5)}
- const b=hit?hit.old:0;if(b){const x=BX+b*KM;if(x>L-60&&x<Rt+60){c.lineWidth=2.5;c.setLineDash([9,8]);line(x,land(x),x,-190);c.setLineDash([]);c.fillStyle=FG;c.font='15px "Yusei Magic",sans-serif';c.textAlign='center';c.fillText('自己ベスト',x,-197)}}}
+}
 function sky(L){const inv=FG==='#fff';c.strokeStyle=c.fillStyle=FG;
- const more=Math.max(0,11-left())*16;for(let i=0;i<46+more;i++){const w=W/B+60,x=((hash(i,1)*w-cam*.06*(.5+hash(i,3)))%w+w)%w-30+L,y=-H/B*.9+hash(i,2)*H/B*.62,z=.8+hash(i,4)*2;if(inv){c.lineWidth=1.3;line(x-z*1.6,y,x+z*1.6,y);line(x,y-z*1.6,x,y+z*1.6)}else if(i<16||i>=46){c.beginPath();c.arc(x,y,.9,0,7);c.fill()}}}
+ for(let i=0;i<46;i++){const w=W/B+60,x=((hash(i,1)*w-cam*.06*(.5+hash(i,3)))%w+w)%w-30+L,y=-H/B*.9+hash(i,2)*H/B*.62,z=.8+hash(i,4)*2;if(inv){c.lineWidth=1.3;line(x-z*1.6,y,x+z*1.6,y);line(x,y-z*1.6,x,y+z*1.6)}else if(i<16){c.beginPath();c.arc(x,y,.9,0,7);c.fill()}}}
 function tower(){c.strokeStyle=FG;c.lineJoin=c.lineCap='round';
  // 石の土台
  c.lineWidth=3;line(-1400,0,205,0);shape(()=>c.rect(-192,-20,384,20));c.lineWidth=1.8;for(const x of[-150,-96,-38,14,72,128])line(x,-20,x+2,0);
@@ -228,7 +219,7 @@ function draw(dt){c.setTransform(DP,0,0,DP,0,0);FG=document.body.classList.conta
  if(state==='pull'&&!pulled&&time>.35){c.font='26px "Yusei Magic",sans-serif';c.textAlign='center';c.lineWidth=9;c.strokeStyle=BG;c.strokeText('下へスライド',-90,-160);c.fillStyle=FG;c.fillText('下へスライド',-90,-160)}
  c.restore();
  const a=state==='pull'?amp():state==='swing'?maxQ:hit?hit.a*T.line:0;$('pw').style.transform=`scaleX(${clamp(a/GMAX,0,1)})`;$('goal').style.left=`calc(3px + (100% - 6px)*${T.line/GMAX})`;
- const rd=state==='pull';document.body.classList.toggle('ride',rd);uShow+=(u-uShow)*e(holding?40:12);const ph=$('panel').clientHeight;
+ const rd=state==='pull';document.body.classList.toggle('ride',rd);{const on=state==='title'||state==='ready'||rd||(state==='end'&&count>=T.total);if($('btn').classList.contains('off')===on){$('btn').classList.toggle('off',!on);$('btn').setAttribute('aria-disabled',String(!on))}}uShow+=(u-uShow)*e(holding?40:12);const ph=$('panel').clientHeight;
  $('btn').style.transform=`translate(0,${uShow*ph*.42}px) scale(${holding?.95:1})`}
 
 let last=performance.now(),acc=0;
@@ -247,6 +238,6 @@ const act=e=>e.code==='Space'||e.code==='Enter';
 addEventListener('keydown',e=>{if(act(e)){e.preventDefault();if(!e.repeat&&!sp&&pid===null){sp=true;keys.any=true;press()}}else if(e.code==='ArrowDown'||e.code==='KeyS'){e.preventDefault();keys.down=true}});
 addEventListener('keyup',e=>{if(act(e)){e.preventDefault();if(sp){sp=false;release()}}else if(e.code==='ArrowDown'||e.code==='KeyS')keys.down=false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pid=null;sp=false;keys.down=false;if(state==='pull'||state==='swing'){holding=false;u=0;back();state='ready';btn('長押し')}if(AC)AC.suspend()}else if(AC){AC.resume();setTimeout(()=>{if(!document.hidden&&AC.state!=='running')gate()},500)}});
-hudN();say('除夜の鐘',(fine?'押したまま下へスライドで引く\n（キーボードはスペース＋↓）':'押したまま下へスライドで引く')+'\n離すと鐘をつく'+(best?`\n自己ベスト ${fmt(best)}`:''));
+hudN();say('除夜の鐘',(fine?'押したまま下へスライドで引く\n（キーボードはスペース＋↓）':'押したまま下へスライドで引く')+'\n離すと鐘をつく');
 requestAnimationFrame(frame);
 </script></body></html>
